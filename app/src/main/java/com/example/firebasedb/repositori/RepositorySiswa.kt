@@ -7,6 +7,9 @@ import kotlinx.coroutines.tasks.await
 interface RepositorySiswa {
     suspend fun getDataSiswa(): List<Siswa>
     suspend fun postDataSiswa(siswa: Siswa)
+    suspend fun getSatuSiswa(id: Long): Siswa?
+    suspend fun editSatuSiswa(id: Long, siswa: Siswa)
+    suspend fun hapusSatuSiswa(id: Long)
 }
 class FirebaseRepositorySiswa : RepositorySiswa {
     private val db = FirebaseFirestore.getInstance()
@@ -36,5 +39,43 @@ class FirebaseRepositorySiswa : RepositorySiswa {
             "telpon" to siswa.telpon
         )
         docRef.set(data).await()
+    }
+
+    override suspend fun getSatuSiswa(id: Long): Siswa? {
+        return try {
+            val Query = collection.whereEqualTo("id", id).get().await()
+            Query.documents.firstOrNull()?.let { doc ->
+                Siswa(
+                    id = doc.getLong("id")?.toLong() ?: 0,
+                    nama = doc.getString("nama") ?: "",
+                    alamat = doc.getString("alamat") ?: "",
+                    telpon = doc.getString("telpon") ?: ""
+                )
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    override suspend fun editSatuSiswa(id: Long, siswa: Siswa) {
+        val docQuery = collection.whereEqualTo("id", id).get().await()
+        if (!docQuery.isEmpty) {
+            val docId = docQuery.documents.first().id
+            val data = hashMapOf(
+                "id" to id,
+                "nama" to siswa.nama,
+                "alamat" to siswa.alamat,
+                "telpon" to siswa.telpon
+            )
+            collection.document(docId).set(data).await()
+        }
+    }
+
+    override suspend fun hapusSatuSiswa(id: Long) {
+        val docQuery = collection.whereEqualTo("id", id).get().await()
+        if (!docQuery.isEmpty) {
+            val docId = docQuery.documents.first().id
+            collection.document(docId).delete().await()
+        }
     }
 }
